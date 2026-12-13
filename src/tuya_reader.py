@@ -59,6 +59,21 @@ def _cloud(creds):
                           apiSecret=creds["secret"])
 
 
+def _erreur(reponse):
+    """Raison d'un refus du cloud, en clair, ou None si la reponse est bonne."""
+    if isinstance(reponse, dict) and reponse.get("success"):
+        return None
+    texte = str(reponse).lower()
+    if "28841002" in texte or "subscription" in texte:
+        return ("Abonnement Tuya expiré : renouvelez « IoT Core » "
+                "sur iot.tuya.com")
+    if "sign invalid" in texte or "client" in texte and "invalid" in texte:
+        return "Clés Tuya incorrectes"
+    if isinstance(reponse, dict):
+        reponse = reponse.get("msg") or reponse.get("Payload") or reponse.get("Error")
+    return f"Cloud Tuya : {reponse or 'pas de réponse'}"
+
+
 def list_cloud_devices(creds=None):
     """Liste les appareils lies au projet Tuya : [{id, name, product}]."""
     if not HAS_TINYTUYA:
@@ -66,9 +81,14 @@ def list_cloud_devices(creds=None):
     creds = creds or get_creds()
     if creds is None:
         raise RuntimeError("Cloud Tuya non configure (cles manquantes)")
-    devs = _cloud(creds).getdevices()
-    if not isinstance(devs, list):
-        raise RuntimeError(f"Cloud Tuya : {devs}")
+    # verbose : sans cela, tinytuya renvoie une liste vide pour toute erreur
+    # (abonnement expire, cles fausses...)
+    reponse = _cloud(creds).getdevices(verbose=True)
+    erreur = _erreur(reponse)
+    if erreur:
+        logger.warning("liste des appareils : %s", reponse)
+        raise RuntimeError(erreur)
+    devs = reponse.get("result") or []
     return [{"id": d.get("id", ""), "name": d.get("name", "?"),
              "product": d.get("product_name", "")} for d in devs]
 
@@ -77,7 +97,7 @@ def read_temperatures(device_ids, creds=None, max_age_s=MAX_AGE_S):
     """Lit la derniere temperature connue de chaque capteur via le cloud.
     Retourne {device_id_minuscule: temp_celsius}. Les mesures perimees
     (> max_age_s) ou aberrantes sont ignorees. Leve RuntimeError si
-    tinytuya absent ou cles non configurees."""
+    tinytuya absent, cles non configurees, ou si le cloud refuse tout."""
     if not HAS_TINYTUYA:
         raise RuntimeError("tinytuya non installe (pip install tinytuya)")
     creds = creds or get_creds()
@@ -86,6 +106,7 @@ def read_temperatures(device_ids, creds=None, max_age_s=MAX_AGE_S):
 
     cloud = _cloud(creds)
     results = {}
+    refus = None
     now_ms = time.time() * 1000.0
     # Piles faibles : memorisees pour etre signalees a l'ecran (menu principal),
     # pas seulement dans ce journal que personne ne lit.
@@ -99,6 +120,7 @@ def read_temperatures(device_ids, creds=None, max_age_s=MAX_AGE_S):
             continue
         if not isinstance(r, dict) or not r.get("success"):
             logger.warning("reponse cloud %s : %s", did, r)
+            refus = _erreur(r)
             continue
         props = {p.get("code"): p
                  for p in (r.get("result") or {}).get("properties", [])}
@@ -129,4 +151,6 @@ def read_temperatures(device_ids, creds=None, max_age_s=MAX_AGE_S):
                         did, code, temp, age or -1)
             break
     database.set_meta("capteurs_pile_faible", json.dumps(sorted(faibles)))
+    if refus and not results:
+        raise RuntimeError(refus)
     return results
