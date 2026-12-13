@@ -41,9 +41,11 @@ def _police_nom(nom):
 
 
 class NettoyageScreen(tk.Frame):
-    def __init__(self, master, on_done):
+    def __init__(self, master, on_done, jour=None):
+        """jour : jour montre en grand a l'ouverture (aujourd'hui par defaut)."""
         super().__init__(master, bg=config.COLOR_BG)
         self.on_done = on_done
+        self._jour_ouverture = jour
         self.operateur = None
         self._cases = {}           # element_id -> bouton de la grande colonne
         self._toutes = {}          # (element_id, 'AAAA-MM-JJ') -> bouton
@@ -109,7 +111,7 @@ class NettoyageScreen(tk.Frame):
 
     def _choisir(self, operateur):
         self.operateur = operateur
-        self.jour_affiche = date.today()
+        self.jour_affiche = self._jour_ouverture or date.today()
         self._afficher_tableau()
 
     # --- 2. le tableau ---

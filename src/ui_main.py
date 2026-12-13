@@ -93,7 +93,7 @@ class App(tk.Tk):
         # Sauvegarde quotidienne de la base sur la cle USB
         self.after(12_000, self._sauvegarde_tick)
 
-        # Rappel de la fiche de nettoyage, en fin de journee
+        # Rappel de la fiche de nettoyage de la veille
         self.after(15_000, self._rappel_tick)
 
         # La nuit, retour au menu de tout ecran laisse ouvert (voir _nuit_tick)
@@ -128,9 +128,9 @@ class App(tk.Tk):
         self.current = ReceptionScreen(self, self.show_menu)
         install_tap_guard(self.current)
 
-    def show_nettoyage(self):
+    def show_nettoyage(self, jour=None):
         self._clear()
-        self.current = NettoyageScreen(self, self.show_menu)
+        self.current = NettoyageScreen(self, self.show_menu, jour)
         install_tap_guard(self.current)
 
     def show_history(self):
@@ -271,17 +271,19 @@ class App(tk.Tk):
     def _rappel_affiche(self):
         return self._rappel is not None and self._rappel.winfo_exists()
 
-    def _nettoyage_incomplet(self):
-        """Vrai s'il reste un element pas encore coche aujourd'hui."""
-        jour = date.today()
-        faits = database.nettoyages_periode(jour, jour)
-        return any((e["id"], jour.isoformat()) not in faits
-                   for e in database.list_elements())
+    def _nettoyage_oublie(self):
+        """Vrai si aucune case n'a ete cochee hier (tout n'est pas nettoye tous
+        les jours : une seule case suffit). Des elements crees aujourd'hui ne
+        pouvaient pas etre coches hier."""
+        hier = date.today() - timedelta(days=1)
+        return (any(e["created_at"][:10] <= hier.isoformat()
+                    for e in database.list_elements())
+                and not database.nettoyages_periode(hier, hier))
 
     def _rappel_tick(self):
-        """En fin de journee, tant que la fiche du jour est incomplete : ecran
-        rouge clignotant, qui rallume l'ecran en veille. Seulement depuis le
-        menu, pour ne jamais couper une mesure, un scan ou une saisie."""
+        """Le lendemain d'un jour sans aucune case cochee : ecran rouge
+        clignotant, qui rallume l'ecran en veille. Seulement depuis le menu,
+        pour ne jamais couper une mesure, un scan ou une saisie."""
         heure = config.NETTOYAGE_RAPPEL_HEURE
         a_l_heure = heure and heure <= datetime.now().hour < config.NUIT_HEURES[0]
         if self._rappel_affiche():
@@ -293,7 +295,7 @@ class App(tk.Tk):
                 and not (self._alarme is not None and self._alarme.winfo_exists())
                 and time.time() - self._dernier_rappel >= config.NETTOYAGE_RAPPEL_REPETE_S
                 and database.get_meta("nettoyage_rappel_ignore") != date.today().isoformat()
-                and self._nettoyage_incomplet()):
+                and self._nettoyage_oublie()):
             self._montrer_rappel()
         self.after(60_000, self._rappel_tick)
 
@@ -307,11 +309,12 @@ class App(tk.Tk):
                 action()
 
         self._rappel = ui_common.alerte_clignotante(
-            self, "NETTOYAGE À REMPLIR", [],
-            [("Pas aujourd'hui", lambda: fermer(lambda: database.set_meta(
+            self, "NETTOYAGE D'HIER À REMPLIR", [],
+            [("Fermé hier", lambda: fermer(lambda: database.set_meta(
                 "nettoyage_rappel_ignore", date.today().isoformat())), config.COLOR_CARD),
              ("Plus tard", fermer, config.COLOR_CARD),
-             ("✨ Remplir", lambda: fermer(self.show_nettoyage), config.COLOR_NETTOYAGE)])
+             ("✨ Remplir", lambda: fermer(lambda: self.show_nettoyage(
+                 date.today() - timedelta(days=1))), config.COLOR_NETTOYAGE)])
 
     # --- Purge automatique ---
 

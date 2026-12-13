@@ -1,7 +1,7 @@
 """Alertes plein ecran clignotantes : livraison trop chaude, et rappel de la
-fiche de nettoyage en fin de journee."""
+fiche de nettoyage de la veille."""
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from _harness import setup, cleanup  # noqa: E402
 sandbox = setup("alertes_")
@@ -171,80 +171,87 @@ print("1. livraison trop chaude : alerte clignotante, puis enregistrement possib
 
 # --- rappel nettoyage -------------------------------------------------------------
 app.show_menu(); pump()
+hier = date.today() - timedelta(days=1)
 
 
 def tick(heure):
     FausseDate.heure = heure
+    app._dernier_rappel = 0
     app._rappel_tick(); pump()
     return app._rappel_affiche()
 
 
-assert not tick(19), "rappel alors qu'aucun element n'est a nettoyer"
-for nom in ("Plan de travail", "Billot", "Trancheuse", "Vitrine", "Sol labo"):
+assert not tick(9), "rappel alors qu'aucun element n'est a nettoyer"
+for nom in ("Plan de travail", "Billot", "Trancheuse"):
     database.add_element(nom)
 database.add_operateur("Karim", "KB")
-assert not tick(17), "rappel avant l'heure"
+op = database.list_operateurs()[0]
+elements = database.list_elements()
+assert not tick(9), "rappel pour des elements crees aujourd'hui"
+with database.connect() as c:
+    c.execute("UPDATE nettoyage_elements SET created_at='2026-01-01T08:00:00'")
+assert not tick(6), "rappel avant 7 h"
 app.show_reception(); pump()
-assert not tick(18), "rappel pendant une reception"
+assert not tick(7), "rappel pendant une reception"
 app.current._back(); pump()
 config.SCREEN_OFF_S = 300
 app._sleep(); pump()
-assert tick(18) and app._sleep_overlay is None, "le rappel doit rallumer l'ecran"
-assert textes(app._rappel).split() == ["⚠", "NETTOYAGE", "À", "REMPLIR"]
+assert tick(7) and app._sleep_overlay is None, "le rappel doit rallumer l'ecran"
+assert textes(app._rappel) == "⚠ NETTOYAGE D'HIER À REMPLIR"
 verifier_tient(app._rappel)
 app._last_touch = 0
 app._sleep_tick(); pump()
 assert app._sleep_overlay is None, "veille par-dessus le rappel"
 config.SCREEN_OFF_S = 0
-print("2. rappel a 18 h, depuis le menu, ecran rallume : OK")
+print("2. aucune case hier : rappel des 7 h, depuis le menu, ecran rallume : OK")
 
 pump(500)
 bouton(app._rappel, "Plus tard").invoke(); pump()
-assert not tick(18), "rappel redonne trop tot"
+app._rappel_tick(); pump()
+assert not app._rappel_affiche(), "rappel redonne trop tot"
 app._dernier_rappel -= config.NETTOYAGE_RAPPEL_REPETE_S
-assert tick(18)
+app._rappel_tick(); pump()
+assert app._rappel_affiche(), "pas de nouveau rappel apres 30 min"
 assert not tick(22), "le rappel doit s'arreter la nuit"
-app._dernier_rappel = 0
-assert tick(19)
+print("3. « Plus tard », arret a 22 h : OK")
+
+database.cocher_nettoyage(elements[0]["id"], date.today(), op["id"])
+assert tick(9), "une case d'aujourd'hui ne remplit pas la fiche d'hier"
 pump(500)
 bouton(app._rappel, "✨ Remplir").invoke(); pump()
 assert isinstance(app.current, NettoyageScreen)
+bouton(app.current, "Karim").invoke(); pump()
+assert app.current.jour_affiche == hier
+app.current._cases[elements[1]["id"]].invoke(); pump()
+assert list(database.nettoyages_periode(hier, hier)) == [(elements[1]["id"], hier.isoformat())]
 app.current._back(); pump()
 assert isinstance(app.current, MainMenu)
-print("3. « Plus tard », arret a 22 h, « Remplir » : OK")
+assert not tick(10), "une seule case cochee hier suffit"
+app.show_nettoyage(); pump()
+app.current._choisir(op); pump()
+assert app.current.jour_affiche == date.today(), "depuis le menu : fiche du jour"
+app.current._back(); pump()
+print("4. « Remplir » ouvre la veille ; une seule case suffit : OK")
 
-op = database.list_operateurs()[0]
-elements = database.list_elements()
-for e in elements[:-1]:
-    database.cocher_nettoyage(e["id"], date.today(), op["id"])
-app._dernier_rappel = 0
-assert tick(19), "il reste un element a cocher"
-ui_common.close_modal(app._rappel)
-database.cocher_nettoyage(elements[-1]["id"], date.today(), op["id"])
-app._dernier_rappel = 0
-assert not tick(19), "rappel alors que tout est coche"
-database.decocher_nettoyage(elements[-1]["id"], date.today(), op["id"])
+database.decocher_nettoyage(elements[1]["id"], hier, op["id"])
 app._lock_overlay = object()
-assert not tick(19), "rappel sur un appareil verrouille"
+assert not tick(9), "rappel sur un appareil verrouille"
 app._lock_overlay = None
-assert tick(19)
+assert tick(9)
 pump(500)
-bouton(app._rappel, "Pas aujourd'hui").invoke(); pump()
-app._dernier_rappel = 0
-assert not tick(20), "rappel malgre « Pas aujourd'hui »"
+bouton(app._rappel, "Fermé hier").invoke(); pump()
+assert not tick(10), "rappel malgre « Ferme hier »"
 database.set_meta("nettoyage_rappel_ignore", "2000-01-01")
-assert tick(20), "le rappel doit revenir les autres jours"
+assert tick(10), "le rappel doit revenir les autres jours"
 ui_common.close_modal(app._rappel)
-print("4. fiche complete, appareil verrouille, « Pas aujourd'hui » : OK")
+print("5. appareil verrouille, « Ferme hier » : OK")
 
-app._dernier_rappel = 0
-remote_lock.apply_config({"NETTOYAGE_RAPPEL_HEURE": 20})
-assert not tick(19) and tick(20)
+remote_lock.apply_config({"NETTOYAGE_RAPPEL_HEURE": 9})
+assert not tick(8) and tick(9)
 ui_common.close_modal(app._rappel)
-app._dernier_rappel = 0
 remote_lock.apply_config({"NETTOYAGE_RAPPEL_HEURE": 0})
-assert not tick(20), "0 = pas de rappel"
-print("5. heure reglable a distance, 0 = jamais : OK")
+assert not tick(9), "0 = pas de rappel"
+print("6. heure reglable a distance, 0 = jamais : OK")
 
 assert not erreurs, erreurs
 app.destroy()

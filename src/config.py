@@ -50,9 +50,9 @@ RECEPTION_INACTIVITY_S = 180      # retour auto au menu si aucun contact (Recept
 RECEPTION_TEMP_MAX = 7
 NETTOYAGE_INACTIVITY_S = 180      # retour auto au menu (Nettoyage) : l'operateur
                                   # suivant devra s'identifier a nouveau
-# Rappel plein ecran si la fiche du jour n'est pas remplie, a partir de cette
+# Rappel plein ecran si aucune case n'a ete cochee la veille, a partir de cette
 # heure et jusqu'au debut de la nuit (0 = pas de rappel)
-NETTOYAGE_RAPPEL_HEURE = 18
+NETTOYAGE_RAPPEL_HEURE = 7
 NETTOYAGE_RAPPEL_REPETE_S = 1800  # delai avant de rappeler a nouveau
 NETTOYAGE_JOURS_PASSES = 10       # jours precedents affiches a cote d'aujourd'hui
 # La nuit, retour au menu de n'importe quel ecran apres ce delai sans contact :

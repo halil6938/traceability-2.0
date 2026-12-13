@@ -22,9 +22,11 @@ Application de traçabilité pour Raspberry Pi 3 (écran tactile 5" 800×480, **
   les fiches passées restent complètes). Historique ▸ Nettoyage : fiche du mois
   et export PDF (`nettoyage_AAAA-MM.pdf`). Retour au menu après 3 min sans
   contact (`NETTOYAGE_INACTIVITY_S`) : l'opérateur suivant doit s'identifier.
-  **Rappel** : de 18 h à 22 h, tant que la fiche du jour est incomplète, un écran
-  rouge clignotant s'affiche (et rallume l'écran), puis revient toutes les 30 min.
-  « Pas aujourd'hui » l'arrête jusqu'au lendemain. Heure réglable à distance
+  **Rappel** : si aucune case n'a été cochée la veille, un écran rouge clignotant
+  s'affiche à partir de 7 h (et rallume l'écran), puis revient toutes les 30 min
+  jusqu'à 22 h. Une seule case cochée suffit à l'arrêter ; « Fermé hier » aussi,
+  jusqu'au lendemain. « Remplir » ouvre la fiche de la veille. Heure réglable
+  à distance
   (`NETTOYAGE_RAPPEL_HEURE`, de 1 à 21 ; 0 = jamais).
 - 📄 **Export PDF** par mois sur clé USB (températures + réceptions), avec le nom
   du magasin (`NOM_MAGASIN`, réglable à distance). Les valeurs saisies à l'écran
