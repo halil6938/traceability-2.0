@@ -123,6 +123,15 @@ def init_db():
             )
         """)
 
+    # Une seule fois : les fournisseurs crees sans maximum en recoivent un,
+    # sinon aucune alerte a la livraison. Un maximum deja regle est garde, et
+    # on peut ensuite vider le champ (= pas de controle).
+    if not get_meta("reception_max_defaut"):
+        with connect() as c:
+            c.execute("UPDATE suppliers SET temp_max=? WHERE temp_max IS NULL",
+                      (config.RECEPTION_TEMP_MAX,))
+        set_meta("reception_max_defaut", "1")
+
 
 def _ajouter_colonne(c, table, colonne, definition):
     cols = [r[1] for r in c.execute(f"PRAGMA table_info({table})").fetchall()]
@@ -329,8 +338,8 @@ def add_supplier(name: str):
             return
         pos = c.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM suppliers").fetchone()[0]
         c.execute(
-            "INSERT INTO suppliers(name, position, created_at) VALUES (?,?,?)",
-            (name.strip(), pos, datetime.now().isoformat()),
+            "INSERT INTO suppliers(name, position, created_at, temp_max) VALUES (?,?,?,?)",
+            (name.strip(), pos, datetime.now().isoformat(), config.RECEPTION_TEMP_MAX),
         )
 
 

@@ -106,6 +106,7 @@ database.set_meta("sauvegarde_date", date.today().isoformat())   # deja sauvegar
 attendu = archives.mois_a_archiver()
 assert len(attendu) >= 2, attendu       # tout l'historique depuis juin 2026
 config.SCREEN_OFF_S = 0
+config.NETTOYAGE_RAPPEL_HEURE = 0      # pas de rappel si le test tourne le soir
 database.set_meta("setup_done", "1")
 app = ui_main.App()
 app.withdraw()

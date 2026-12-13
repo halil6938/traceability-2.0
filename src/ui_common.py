@@ -249,6 +249,54 @@ def open_modal(parent, w, h, color=None):
     return panel
 
 
+def alerte_clignotante(parent, titre, lignes, boutons):
+    """Alerte plein ecran, rouge et clignotante. Compte comme un panneau ouvert
+    (voir _OPEN_MODALS) ; chaque bouton la ferme puis lance son action.
+    boutons : liste de (texte, action ou None, couleur)."""
+    root = parent.winfo_toplevel()
+    ecran = tk.Frame(root, bg=config.COLOR_BG)
+    ecran.place(relx=0, rely=0, relwidth=1, relheight=1)
+    _OPEN_MODALS.append(ecran)
+
+    # les boutons sont hors de la zone qui clignote : toujours lisibles
+    bas = tk.Frame(ecran, bg=config.COLOR_BG)
+    bas.pack(side="bottom", fill="x", padx=10, pady=10)
+
+    def choisir(action):
+        close_modal(ecran)
+        if action is not None:
+            action()
+
+    for texte, action, couleur in boutons:
+        Button(bas, text=texte, font=config.FONT_MED, bg=couleur, fg="white", bd=0,
+               command=lambda a=action: choisir(a)
+               ).pack(side="left", expand=True, fill="x", padx=4, ipady=12)
+
+    zone = tk.Frame(ecran, bg=config.COLOR_DANGER)
+    zone.pack(fill="both", expand=True)
+    milieu = tk.Frame(zone, bg=config.COLOR_DANGER)
+    milieu.place(relx=0.5, rely=0.5, anchor="center")
+    textes = [tk.Label(milieu, text=t, bg=config.COLOR_DANGER, fg="white", font=police,
+                       wraplength=config.SCREEN_W - 60, justify="center")
+              for t, police in [("⚠", ("DejaVu Sans", 56, "bold")), (titre, config.FONT_TITLE)]
+              + [(ligne, config.FONT_BIG) for ligne in lignes]]
+    for label in textes:
+        label.pack(pady=6)
+
+    def clignoter(allume):
+        fond, encre = ((config.COLOR_DANGER, "white") if allume
+                       else ("white", config.COLOR_DANGER))
+        zone.config(bg=fond)
+        milieu.config(bg=fond)
+        for label in textes:
+            label.config(bg=fond, fg=encre)
+        ecran.after(700, clignoter, not allume)
+
+    clignoter(True)
+    install_tap_guard(ecran)     # l'alerte peut surgir sous un doigt
+    return ecran
+
+
 def ajuster_modal(panel):
     """Agrandit le panneau si son contenu ne tient pas (police plus grande que
     celle du Pi, titre sur deux lignes...), sans jamais depasser l'ecran. A

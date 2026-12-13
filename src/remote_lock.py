@@ -82,6 +82,7 @@ CONFIG_WHITELIST = {
     "RECEPTION_INACTIVITY_S": _entre(30, 3600),
     "NETTOYAGE_INACTIVITY_S": _entre(30, 3600),
     "NUIT_INACTIVITE_S": _entre(300, 86400),
+    "NETTOYAGE_RAPPEL_HEURE": _entre(0, 21),      # 0 = pas de rappel
     "RECT_STABLE_FRAMES": _entre(1, 50),
     "STYLE": _style,
     "SCREEN_OFF_S": _veille, "HEARTBEAT_HOUR": _entre(0, 23),

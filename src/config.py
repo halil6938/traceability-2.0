@@ -45,8 +45,15 @@ HISTORY_INACTIVITY_S = 180        # retour auto au menu si aucun contact (Histor
 SETTINGS_INACTIVITY_S = 180       # retour auto au menu si aucun contact (Parametres)
 RECEPTION_INACTIVITY_S = 180      # retour auto au menu si aucun contact (Reception) :
                                   # libere le pistolet et laisse passer les mises a jour
+# Temperature maximale acceptee a la reception, pour un fournisseur dont le
+# maximum n'a pas ete regle (7 °C : viande)
+RECEPTION_TEMP_MAX = 7
 NETTOYAGE_INACTIVITY_S = 180      # retour auto au menu (Nettoyage) : l'operateur
                                   # suivant devra s'identifier a nouveau
+# Rappel plein ecran si la fiche du jour n'est pas remplie, a partir de cette
+# heure et jusqu'au debut de la nuit (0 = pas de rappel)
+NETTOYAGE_RAPPEL_HEURE = 18
+NETTOYAGE_RAPPEL_REPETE_S = 1800  # delai avant de rappeler a nouveau
 NETTOYAGE_JOURS_PASSES = 10       # jours precedents affiches a cote d'aujourd'hui
 # La nuit, retour au menu de n'importe quel ecran apres ce delai sans contact :
 # un ecran Reception ou Releve laisse ouvert bloquerait sinon le releve
