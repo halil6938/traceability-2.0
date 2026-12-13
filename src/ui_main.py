@@ -38,6 +38,8 @@ class App(tk.Tk):
         self._lock_overlay = None
         self._sleep_overlay = None
         self._alarme = None
+        self._rappel = None               # rappel « nettoyage a remplir » affiche
+        self._dernier_rappel = 0.0
         self._releve_en_cours = False     # releve automatique en cours (Bluetooth)
         self._sync_en_cours = False       # copie des photos vers la cle en cours
         self._dernier_essai_releve = 0.0  # dernier essai du releve automatique
@@ -91,6 +93,9 @@ class App(tk.Tk):
         # Sauvegarde quotidienne de la base sur la cle USB
         self.after(12_000, self._sauvegarde_tick)
 
+        # Rappel de la fiche de nettoyage de la veille
+        self.after(15_000, self._rappel_tick)
+
         # La nuit, retour au menu de tout ecran laisse ouvert (voir _nuit_tick)
         self.after(60_000, self._nuit_tick)
 
@@ -123,9 +128,9 @@ class App(tk.Tk):
         self.current = ReceptionScreen(self, self.show_menu)
         install_tap_guard(self.current)
 
-    def show_nettoyage(self):
+    def show_nettoyage(self, jour=None):
         self._clear()
-        self.current = NettoyageScreen(self, self.show_menu)
+        self.current = NettoyageScreen(self, self.show_menu, jour)
         install_tap_guard(self.current)
 
     def show_history(self):
@@ -261,6 +266,56 @@ class App(tk.Tk):
                   padx=40, pady=16,
                   command=overlay.destroy).pack()
 
+    # --- Rappel de la fiche de nettoyage ---
+
+    def _rappel_affiche(self):
+        return self._rappel is not None and self._rappel.winfo_exists()
+
+    def _nettoyage_oublie(self):
+        """Vrai si aucune case n'a ete cochee hier (tout n'est pas nettoye tous
+        les jours : une seule case suffit). Des elements crees aujourd'hui ne
+        pouvaient pas etre coches hier."""
+        hier = date.today() - timedelta(days=1)
+        return (any(e["created_at"][:10] <= hier.isoformat()
+                    for e in database.list_elements())
+                and not database.nettoyages_periode(hier, hier))
+
+    def _rappel_tick(self):
+        """Le lendemain d'un jour sans aucune case cochee : ecran rouge
+        clignotant, qui rallume l'ecran en veille. Seulement depuis le menu,
+        pour ne jamais couper une mesure, un scan ou une saisie."""
+        heure = config.NETTOYAGE_RAPPEL_HEURE
+        a_l_heure = heure and heure <= datetime.now().hour < config.NUIT_HEURES[0]
+        if self._rappel_affiche():
+            if not a_l_heure:
+                ui_common.close_modal(self._rappel)
+        elif (a_l_heure and isinstance(self._ecran_affiche(), MainMenu)
+                and not ui_common.modales_ouvertes()
+                and self._lock_overlay is None
+                and not (self._alarme is not None and self._alarme.winfo_exists())
+                and time.time() - self._dernier_rappel >= config.NETTOYAGE_RAPPEL_REPETE_S
+                and database.get_meta("nettoyage_rappel_ignore") != date.today().isoformat()
+                and self._nettoyage_oublie()):
+            self._montrer_rappel()
+        self.after(60_000, self._rappel_tick)
+
+    def _montrer_rappel(self):
+        if self._sleep_overlay is not None:
+            self._wake()
+
+        def fermer(action=None):
+            self._dernier_rappel = time.time()
+            if action is not None:
+                action()
+
+        self._rappel = ui_common.alerte_clignotante(
+            self, "NETTOYAGE D'HIER À REMPLIR", [],
+            [("Fermé hier", lambda: fermer(lambda: database.set_meta(
+                "nettoyage_rappel_ignore", date.today().isoformat())), config.COLOR_CARD),
+             ("Plus tard", fermer, config.COLOR_CARD),
+             ("✨ Remplir", lambda: fermer(lambda: self.show_nettoyage(
+                 date.today() - timedelta(days=1))), config.COLOR_NETTOYAGE)])
+
     # --- Purge automatique ---
 
     def _purge_tick(self):
@@ -342,6 +397,7 @@ class App(tk.Tk):
 
     def _sleep_tick(self):
         if (config.SCREEN_OFF_S and self._sleep_overlay is None
+                and not self._rappel_affiche()      # le rappel doit rester visible
                 and time.time() - self._last_touch > config.SCREEN_OFF_S):
             self._sleep()
         self.after(10_000, self._sleep_tick)

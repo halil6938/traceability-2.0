@@ -13,6 +13,7 @@ from src.ui_common import est_bouton  # noqa: E402
 config.REMOTE_CONTROL_BASE = ""
 config.REPO_URL = ""
 config.SCREEN_OFF_S = 0
+config.NETTOYAGE_RAPPEL_HEURE = 0      # pas de rappel si le test tourne le soir
 database.init_db()
 database.set_meta("setup_done", "1")
 

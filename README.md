@@ -22,6 +22,12 @@ Application de traçabilité pour Raspberry Pi 3 (écran tactile 5" 800×480, **
   les fiches passées restent complètes). Historique ▸ Nettoyage : fiche du mois
   et export PDF (`nettoyage_AAAA-MM.pdf`). Retour au menu après 3 min sans
   contact (`NETTOYAGE_INACTIVITY_S`) : l'opérateur suivant doit s'identifier.
+  **Rappel** : si aucune case n'a été cochée la veille, un écran rouge clignotant
+  s'affiche à partir de 7 h (et rallume l'écran), puis revient toutes les 30 min
+  jusqu'à 22 h. Une seule case cochée suffit à l'arrêter ; « Fermé hier » aussi,
+  jusqu'au lendemain. « Remplir » ouvre la fiche de la veille. Heure réglable
+  à distance
+  (`NETTOYAGE_RAPPEL_HEURE`, de 1 à 21 ; 0 = jamais).
 - 📄 **Export PDF** par mois sur clé USB (températures + réceptions), avec le nom
   du magasin (`NOM_MAGASIN`, réglable à distance). Les valeurs saisies à l'écran
   sont marquées d'un `*`, les réceptions au-dessus du maximum du fournisseur en rouge.
@@ -29,7 +35,9 @@ Application de traçabilité pour Raspberry Pi 3 (écran tactile 5" 800×480, **
   le sort des listes, mais ses relevés restent dans l'historique et les PDF (le
   rajouter sous le même nom le remet en service).
 - 🌡 **Seuil de réception par fournisseur** (Réception ▸ Fournisseurs ▸ Modifier) :
-  une livraison au-dessus du maximum est signalée en rouge.
+  une livraison au-dessus du maximum déclenche une alerte plein écran clignotante
+  dès la mesure, puis reste signalée en rouge. Maximum par défaut : 7 °C ;
+  champ vidé = pas de contrôle.
 - ✍ **Une saisie manuelle prime** : un capteur n'écrase jamais une température
   saisie à la main le même jour.
 - 🗑 **Purge auto** des photos > 6 mois.
@@ -59,7 +67,7 @@ Nouveau client : copier `_modele.json` en `<hostname>.json` (voir `hostname` sur
 - **Régler à distance** (`config`) : liste blanche = `COLOR_*` (format `#rrggbb`),
   `STYLE`, `NOM_MAGASIN` (nom imprimé sur les PDF), `SCAN_INACTIVITY_S`,
   `HISTORY_INACTIVITY_S`, `SETTINGS_INACTIVITY_S`, `RECEPTION_INACTIVITY_S`,
-  `NUIT_INACTIVITE_S`,
+  `NUIT_INACTIVITE_S`, `NETTOYAGE_RAPPEL_HEURE`,
   `SCREEN_OFF_S`, `HEARTBEAT_HOUR`, `RECT_STABLE_FRAMES`, `PHOTO_RETENTION_DAYS`,
   `FOCUS_DISTANCE_CM`, `CAMERA_ROTATION`. Une valeur inconnue/invalide est ignorée.
   Les nombres sont **bornés** (une faute de frappe ne peut pas tout casser) :

@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 from . import config, database, ble_thermo
 from .ui_common import (Button, ZoneDefilante, text_popup, numpad_popup, confirm,
-                        error, open_modal, close_modal,
+                        error, open_modal, close_modal, alerte_clignotante,
                         schedule_auto_return as auto_return)
 
 # Au-dela, les boutons fournisseurs ne remplissent plus l'ecran : ils gardent
@@ -298,12 +298,15 @@ class ReceptionScreen(tk.Frame):
                             fg=config.COLOR_FG, font=("DejaVu Sans", 40, "bold"))
         temp_lbl.pack(pady=8)
 
-        state = {"temp": None, "closed": False, "after_id": None}
+        state = {"temp": None, "closed": False, "after_id": None, "alerte": None}
         conn = self.conn
         tmax = supplier.get("temp_max")
 
         def set_temp(t):
             state["temp"] = t
+            if state["alerte"] is not None:     # nouvelle mesure au pistolet :
+                close_modal(state["alerte"])    # l'alerte precedente ne vaut plus
+                state["alerte"] = None
             temp_var.set(f"{t:.1f} °C")
             save_btn.config(state="normal", bg=config.COLOR_SUCCESS)
             if tmax is not None and t > tmax:
@@ -312,6 +315,10 @@ class ReceptionScreen(tk.Frame):
                 temp_lbl.config(fg=config.COLOR_DANGER)
                 status_var.set(f"⚠ Au-dessus du maximum accepté ({tmax:g} °C)")
                 status.config(fg=config.COLOR_DANGER)
+                state["alerte"] = alerte_clignotante(
+                    self, "LIVRAISON TROP CHAUDE",
+                    [supplier["name"], f"{t:.1f} °C   (maximum {tmax:g} °C)"],
+                    [("J'ai compris", None, config.COLOR_CARD)])
             else:
                 temp_lbl.config(fg=config.COLOR_FG)
 
